@@ -1,0 +1,81 @@
+#include <SPI.h>
+#include <MFRC522.h>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#define SS_PIN 10
+#define RST_PIN 9
+#define LED 7
+#define BUZZER 8
+MFRC522 rfid(SS_PIN, RST_PIN);
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+// Known UIDs (ADD YOUR REAL ONES)
+String validUIDs[] = {
+  "22 96 66 06",  // Dhruv Mishra
+  "11 22 33 44",  // Anvesh Singh
+  "AA BB CC DD",  // Harsh Kumar
+  "12 34 56 78",  // Arush Anand
+  "9A 8B 7C 6D"   // Harshit Harsh
+};
+String names[] = {
+  "Dhruv Mishra",
+  "Anvesh Singh",
+  "Harsh Kumar",
+  "Arush Anand",
+  "Harshit Harsh"
+};
+void setup() {
+  Serial.begin(9600);
+  SPI.begin();
+  rfid.PCD_Init();
+  pinMode(LED, OUTPUT);
+  pinMode(BUZZER, OUTPUT);
+  lcd.init();
+  lcd.backlight();
+  lcd.print("Smart Attendance");
+  delay(2000);
+  lcd.clear();
+  lcd.print("Scan Card...");
+}
+void loop() {
+  if (!rfid.PICC_IsNewCardPresent()) return;
+  if (!rfid.PICC_ReadCardSerial()) return;
+  String uid = "";
+  for (byte i = 0; i < rfid.uid.size; i++) {
+    if (rfid.uid.uidByte[i] < 0x10) uid += "0";
+    uid += String(rfid.uid.uidByte[i], HEX);
+    uid += " ";
+  }
+  uid.toUpperCase();
+  uid.trim();
+  Serial.println(uid);
+  int index = checkUID(uid);
+  lcd.clear();
+  if (index != -1) {
+    lcd.print("Welcome");
+    lcd.setCursor(0, 1);
+    lcd.print(names[index]);
+    digitalWrite(LED, HIGH);
+    tone(BUZZER, 1000);
+    delay(300);
+    noTone(BUZZER);
+    digitalWrite(LED, LOW);
+  } else {
+    lcd.print("Access Denied");
+    tone(BUZZER, 500);
+    delay(1000);
+    noTone(BUZZER);
+  }
+  delay(2000);
+  lcd.clear();
+  lcd.print("Scan Card...");
+  rfid.PICC_HaltA();
+}
+// Function to check UID
+int checkUID(String uid) {
+  for (int i = 0; i < 5; i++) {
+    if (uid == validUIDs[i]) {
+      return i;
+    }
+ }
+  return -1;
+}
